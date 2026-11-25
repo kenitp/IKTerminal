@@ -19,6 +19,23 @@ if [ ! -f "$release_dir/ikterminal" ]; then
     echo "missing release binary: $release_dir/ikterminal" >&2
     exit 1
 fi
+# Distributable binaries stay on the Ubuntu 24.04 glibc (2.39). A newer
+# host links libm symbols such as acosf@GLIBC_2.43, which 24.04 cannot load.
+if ! command -v objdump >/dev/null 2>&1; then
+    echo "objdump not found (install binutils)" >&2
+    exit 1
+fi
+glibc_need=$(objdump -T "$release_dir/ikterminal" \
+    | grep -oE 'GLIBC_[0-9]+\.[0-9]+' \
+    | sed 's/^GLIBC_//' \
+    | sort -t. -k1,1n -k2,2n \
+    | tail -n 1)
+glibc_major=${glibc_need%%.*}
+glibc_minor=${glibc_need#*.}
+if [ -z "$glibc_need" ] || [ "$glibc_major" -gt 2 ] || { [ "$glibc_major" -eq 2 ] && [ "$glibc_minor" -gt 39 ]; }; then
+    echo "binary requires GLIBC_${glibc_need:-unknown}; build on Ubuntu 24.04" >&2
+    exit 1
+fi
 arch=$(uname -m)
 case "$arch" in
     x86_64) deb_arch=amd64 ;;
