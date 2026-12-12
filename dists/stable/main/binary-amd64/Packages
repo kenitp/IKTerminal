@@ -287,6 +287,22 @@ Description: Lightweight terminal with SSH/SFTP
  Tabbed terminal emulator with local shells, SSH, and SFTP.
 
 Package: ikterminal
+Version: 0.3.10
+Architecture: amd64
+Maintainer: IkTerminal <https://github.com/kenitp/IKTerminal>
+Installed-Size: 13080
+Depends: libxcb1, libxkbcommon0, libxkbcommon-x11-0, libgl1
+Filename: pool/main/ikterminal_0.3.10_amd64.deb
+Size: 5089446
+MD5sum: ab885d51cdd778af07e665736c0011ff
+SHA1: 22fadfd72fc1a1680ef82f670d08c8f3c7b3f370
+SHA256: 79adda8d2e037177f6d3828728f867cf99ca0c6c6fd8e6e9f52c73aa4c97926a
+Section: utils
+Priority: optional
+Description: Lightweight terminal with SSH/SFTP
+ Tabbed terminal emulator with local shells, SSH, and SFTP.
+
+Package: ikterminal
 Version: 0.3.2
 Architecture: amd64
 Maintainer: IkTerminal <https://github.com/kenitp/IKTerminal>

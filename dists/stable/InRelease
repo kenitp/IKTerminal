@@ -8,19 +8,19 @@ Codename: stable
 Architectures: amd64
 Components: main
 Description: IkTerminal apt repository
-Date: Sat, 14 Nov 2026 04:37:12 +0000
+Date: Sat, 12 Dec 2026 13:34:33 +0000
 MD5Sum:
- bc17c1350767e13d21ca5781c4f932f6    14664 main/binary-amd64/Packages
- 5a709a9f237f20083c0eeebe8ea8476e     3004 main/binary-amd64/Packages.gz
+ 12ddd003ae058c76c4772619aa374901    15230 main/binary-amd64/Packages
+ 5a44b76248fe86d9d3653d6b57a624ef     3108 main/binary-amd64/Packages.gz
  19726b6a0706e77ffd0ed8cec58c66b3       89 main/binary-amd64/Release
 SHA256:
- bb2d79ec96a87663fbc839a464a678b94fbfa7f47b53d7715c840d93a1c84122    14664 main/binary-amd64/Packages
- d3115a159a0278d1e0081c4b1363d6cfeeee6d31a00e427fb760e69f6217be93     3004 main/binary-amd64/Packages.gz
+ 3b6c6e15fe9f001e0daa738c09ebcb9db561b40a7d18e7912f4cf83d7531c481    15230 main/binary-amd64/Packages
+ 96071fd27973023df4ccc00bb1771ee2bd005171117e9eaf56864327645cdd13     3108 main/binary-amd64/Packages.gz
  f57912a7f0c45bf654e62f2e384c7e6b5888c1edf7cbb8777df1e243da32106a       89 main/binary-amd64/Release
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQsryz3SN87sEn9EugLC9Mh6wpm0wUCavfleAAKCRALC9Mh6wpm
-07igAP9+AatGXWawOVSD6uK8eUb05gnc6IybmR0cs4daDKnFYwEApgtCO5+ArdvM
-PeFjKpTbv2o8rO2hG5r7JZ4rxlj2yQM=
-=q/Ax
+iHUEARYKAB0WIQQsryz3SN87sEn9EugLC9Mh6wpm0wUCax1NaQAKCRALC9Mh6wpm
+09LWAP92c6lezI33cI81/YlfJd1f7utcwRS2vGelQP2PglwgkAD/XG0LYdwaa4vd
+zH8SEjg92pjgJYRnVrW3ZLSR0ylMJQI=
+=4GAi
 -----END PGP SIGNATURE-----
