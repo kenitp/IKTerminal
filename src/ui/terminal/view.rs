@@ -499,10 +499,69 @@ fn line_above(term: &alacritty_terminal::Term<crate::terminal::Listener>) -> Opt
     (!text.is_empty()).then(|| text.to_owned())
 }
 
-/// The logical line at the cursor, joining rows the terminal wrapped.
-fn submitted_line(term: &alacritty_terminal::Term<crate::terminal::Listener>) -> String {
-    let bottom = term.grid().cursor.point.line.0;
-    logical_text(term, bottom).trim().to_owned()
+/// The command at the cursor, without text drawn after it.
+///
+/// Inline suggestions and a right-side prompt sit past the cursor. A command
+/// the cursor is sitting in the middle of is still included.
+fn submitted_line<T>(term: &alacritty_terminal::Term<T>) -> String {
+    use alacritty_terminal::index::{Column, Line};
+    use alacritty_terminal::term::cell::Flags;
+    let grid = term.grid();
+    let cols = grid.columns();
+    let bottom = grid.cursor.point.line.0;
+    let cursor_col = grid.cursor.point.column.0.min(cols);
+    if cols == 0 {
+        return String::new();
+    }
+    let start = logical_start(term, bottom);
+    let mut text = String::new();
+    for index in start..=bottom {
+        let limit = if index == bottom { cursor_col } else { cols };
+        for col in 0..limit {
+            push_cell(&mut text, &grid[Line(index)][Column(col)]);
+        }
+    }
+    if let Some(col) = cursor_col.checked_sub(1)
+        && bottom >= start
+    {
+        let row = &grid[Line(bottom)];
+        let anchor = &row[Column(col)];
+        if !anchor.flags.contains(Flags::DIM) {
+            let mut gap = 0;
+            let mut pending = String::new();
+            for col in cursor_col..cols {
+                let cell = &row[Column(col)];
+                if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
+                    continue;
+                }
+                if cell.c == ' ' {
+                    gap += 1;
+                    if gap >= 2 {
+                        break;
+                    }
+                    pending.push(' ');
+                    continue;
+                }
+                if cell.flags.contains(Flags::DIM) || cell.fg != anchor.fg {
+                    break;
+                }
+                text.push_str(&pending);
+                pending.clear();
+                gap = 0;
+                text.push(cell.c);
+            }
+        }
+    }
+    text.trim().to_owned()
+}
+
+fn push_cell(text: &mut String, cell: &alacritty_terminal::term::cell::Cell) {
+    if !cell
+        .flags
+        .contains(alacritty_terminal::term::cell::Flags::WIDE_CHAR_SPACER)
+    {
+        text.push(cell.c);
+    }
 }
 
 fn logical_text(term: &alacritty_terminal::Term<crate::terminal::Listener>, bottom: i32) -> String {
@@ -528,7 +587,7 @@ fn logical_text(term: &alacritty_terminal::Term<crate::terminal::Listener>, bott
     text
 }
 
-fn logical_start(term: &alacritty_terminal::Term<crate::terminal::Listener>, bottom: i32) -> i32 {
+fn logical_start<T>(term: &alacritty_terminal::Term<T>, bottom: i32) -> i32 {
     use alacritty_terminal::index::{Column, Line};
     use alacritty_terminal::term::cell::Flags;
     let grid = term.grid();
@@ -600,5 +659,33 @@ mod tests {
             egui::Modifiers::SHIFT
         ));
         assert!(!extends_selection(egui::Key::ShiftLeft, none));
+    }
+
+    fn term_from(bytes: &[u8]) -> alacritty_terminal::Term<Nop> {
+        use alacritty_terminal::term::Config;
+        use alacritty_terminal::vte::ansi::Processor;
+        let size = crate::terminal::GridSize { cols: 80, rows: 8 };
+        let mut term = alacritty_terminal::Term::new(Config::default(), &size, Nop);
+        let mut parser = Processor::<alacritty_terminal::vte::ansi::StdSyncHandler>::new();
+        parser.advance(&mut term, bytes);
+        term
+    }
+
+    struct Nop;
+    impl alacritty_terminal::event::EventListener for Nop {
+        fn send_event(&self, _event: alacritty_terminal::event::Event) {}
+    }
+
+    #[test]
+    fn submitted_line_stops_before_a_suggestion_or_right_prompt() {
+        let cmd = "PS C:\\Users\\a> ssh pi@10.0.0.8";
+        let ghost = format!("{cmd}\x1b[2mpi@10.0.0.9\x1b[0m\x1b[11D");
+        assert_eq!(submitted_line(&term_from(ghost.as_bytes())), cmd);
+
+        let right = format!("{cmd}          15:04\x1b[15D");
+        assert_eq!(submitted_line(&term_from(right.as_bytes())), cmd);
+
+        let middle = format!("{cmd}\x1b[4D");
+        assert_eq!(submitted_line(&term_from(middle.as_bytes())), cmd);
     }
 }

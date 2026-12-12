@@ -130,12 +130,20 @@ pub enum SshOutcome {
 
 /// Reads the screen after `command_line` and decides whether `ssh` logged in.
 pub fn ssh_outcome(command_line: &str, screen: &str) -> SshOutcome {
-    let Some(after) = output_after(command_line, screen) else {
-        return SshOutcome::Pending;
-    };
-    if after.trim().is_empty() {
-        return SshOutcome::Pending;
+    if let Some(after) = output_after(command_line, screen) {
+        if after.trim().is_empty() {
+            return SshOutcome::Pending;
+        }
+        return judge(command_line, after);
     }
+    // The typed line was cleared or scrolled away. A prompt at the bottom still counts.
+    match judge(command_line, screen) {
+        connected @ SshOutcome::Connected { .. } => connected,
+        _ => SshOutcome::Pending,
+    }
+}
+
+fn judge(command_line: &str, after: &str) -> SshOutcome {
     let local = local_prompt(command_line).trim();
     let lines: Vec<&str> = after
         .lines()
@@ -412,7 +420,58 @@ fn valid_host_token(host: &str) -> bool {
 
 /// Text that follows the command, including when the grid wrapped it.
 fn output_after<'a>(command_line: &str, screen: &'a str) -> Option<&'a str> {
-    let needle = command_line.trim();
+    for needle in needles(command_line) {
+        if let Some(after) = find_tail(needle, screen) {
+            return Some(after);
+        }
+    }
+    None
+}
+
+/// Full line, then the `ssh` invocation with a right-side prompt removed.
+fn needles(line: &str) -> Vec<&str> {
+    let full = line.trim();
+    if full.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![full];
+    if let Some(inv) = invocation(full) {
+        let trimmed = trim_right_prompt(inv);
+        if !out.contains(&trimmed) {
+            out.push(trimmed);
+        }
+        if !out.contains(&inv) {
+            out.push(inv);
+        }
+    }
+    out
+}
+
+fn invocation(line: &str) -> Option<&str> {
+    let tokens = tokenize(line);
+    let mut from = 0;
+    for token in &tokens {
+        let Some(rel) = line[from..].find(token.as_str()) else {
+            break;
+        };
+        let at = from + rel;
+        if is_ssh_program(token) {
+            let rest = line[at..].trim();
+            return (!rest.is_empty()).then_some(rest);
+        }
+        from = at + token.len();
+    }
+    None
+}
+
+fn trim_right_prompt(invocation: &str) -> &str {
+    match invocation.find("  ") {
+        Some(index) if index > 0 => invocation[..index].trim(),
+        _ => invocation,
+    }
+}
+
+fn find_tail<'a>(needle: &str, screen: &'a str) -> Option<&'a str> {
     if needle.is_empty() {
         return None;
     }
@@ -1092,5 +1151,31 @@ pi@192.168.1.20's password:";
             ),
             SshOutcome::Failed
         );
+    }
+
+    #[test]
+    fn redrawn_prompt_and_right_side_text_still_connect() {
+        let typed =
+            "PS C:\\Users\\kenichi\\Development\\IkTerminal> ssh pi@192.168.1.20          15:04";
+        let screen = "PS C:\\Users\\kenichi> ssh pi@192.168.1.20\npi@raspberrypi:~$";
+        assert_eq!(
+            ssh_outcome(typed, screen),
+            SshOutcome::Connected {
+                host: "raspberrypi".to_owned()
+            }
+        );
+    }
+
+    #[test]
+    fn cleared_screen_uses_the_prompt_that_is_left() {
+        let line = r"PS C:\Users\a> ssh pi@192.168.1.20";
+        assert_eq!(
+            ssh_outcome(line, "pi@raspberrypi:~$"),
+            SshOutcome::Connected {
+                host: "raspberrypi".to_owned()
+            }
+        );
+        assert_eq!(ssh_outcome(line, r"PS C:\Users\a>"), SshOutcome::Pending);
+        assert_eq!(ssh_outcome(line, ""), SshOutcome::Pending);
     }
 }

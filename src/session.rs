@@ -243,7 +243,7 @@ impl Session {
         self.shared.write(data.into());
     }
 
-    /// Recent rows, oldest first. Wrapped rows stay on their own lines.
+    /// Recent logical lines, oldest first. Rows the terminal wrapped are one line.
     pub fn screen_tail(&self, lines: usize) -> String {
         use alacritty_terminal::index::{Column, Line};
         use alacritty_terminal::term::cell::Flags;
@@ -255,21 +255,28 @@ impl Session {
         }
         let end = grid.bottommost_line().0.max(grid.cursor.point.line.0);
         let start = (end - lines as i32 + 1).max(grid.topmost_line().0);
-        let mut text = String::new();
+        let mut logical = Vec::new();
+        let mut current = String::new();
         for index in start..=end {
-            if index != start {
-                text.push('\n');
-            }
-            let mut row = String::new();
             for col in 0..cols {
                 let cell = &grid[Line(index)][Column(col)];
                 if !cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
-                    row.push(cell.c);
+                    current.push(cell.c);
                 }
             }
-            text.push_str(row.trim_end());
+            let wrapped = grid[Line(index)][Column(cols - 1)]
+                .flags
+                .contains(Flags::WRAPLINE);
+            if wrapped {
+                continue;
+            }
+            logical.push(std::mem::take(&mut current).trim_end().to_owned());
         }
-        text
+        if !current.is_empty() {
+            logical.push(current.trim_end().to_owned());
+        }
+        let skip = logical.len().saturating_sub(lines);
+        logical[skip..].join("\n")
     }
 
     /// Applies a new grid size to both the emulator and the backend.
